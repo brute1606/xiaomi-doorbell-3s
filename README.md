@@ -41,6 +41,16 @@ merge it into your own dump, flash, then configure Wi-Fi and MQTT on the device.
 
 ## Releases
 
+- **[v0.7.0 — reliability update](https://github.com/brute1606/xiaomi-doorbell-3s/releases/tag/v0.7.0)**:
+  local chime on button press, MQTT receive watchdog (40 s), reliable event
+  delivery over the local JSON-RPC bus, clock synchronisation over SNTP, live
+  battery telemetry, day/night control over MQTT, USB first-run provisioning
+  and USB gadget switch, link watchdog and log rotation fixes. Everything from
+  v0.6.0 is included (no vendor application, MQTT discovery, RTSP `/main`,
+  `/sub`, `/detect`, gratuitous ARP) — see
+  [firmware/README.md](firmware/README.md) and
+  [docs/19-changelog-2026-12.md](docs/19-changelog-2026-12.md).
+
 - **[v0.6.0 — video over RTSP](https://github.com/brute1606/xiaomi-doorbell-3s/releases/tag/v0.6.0)**:
   the custom daemon now also serves the encoder stream over RTSP directly from
   the device: `/main` (3 MP H.265), `/sub` (512×384) and `/detect` (key-frame
@@ -77,11 +87,14 @@ the vendor's autonomous sleep sequence, and publishes everything to MQTT with
 Home Assistant discovery. Video is served by the device over RTSP (`/main`,
 `/sub`, `/detect`); a low-latency WebRTC live view can be built on top of a
 go2rtc restream. The device clock is synchronised over SNTP for the on-screen
-timestamp and recordings. A/B OTA, UART console and service mode are
-available; both slots can hold the same image for a rollback target.
-See [docs/14-vendor-app-replacement.md](docs/14-vendor-app-replacement.md),
-[docs/17-video-rtsp.md](docs/17-video-rtsp.md) and
-[docs/18-changelog-2026-11.md](docs/18-changelog-2026-11.md).
+timestamp and recordings. A button press also plays the built-in chime
+locally, and a 40-second MQTT receive watchdog reconnects a half-open session.
+A/B OTA, UART console and service mode are available; both slots can hold the
+same image for a rollback target. See
+[docs/14-vendor-app-replacement.md](docs/14-vendor-app-replacement.md),
+[docs/17-video-rtsp.md](docs/17-video-rtsp.md),
+[docs/18-changelog-2026-11.md](docs/18-changelog-2026-11.md) and
+[docs/19-changelog-2026-12.md](docs/19-changelog-2026-12.md).
 
 ## What's new in November 2026
 
@@ -102,6 +115,24 @@ See [docs/14-vendor-app-replacement.md](docs/14-vendor-app-replacement.md),
   its night mode together with the IR-cut filter, so IR illumination produces
   a clean monochrome picture instead of a magenta-tinted colour image.
 
+
+## What's new in December 2026
+
+- **Local chime on button press.** The doorbell plays the built-in ring tone
+  itself through the audio output, rate-limited to one chime per 2 seconds; it
+  works without MQTT or the network.
+- **MQTT receive watchdog.** If no packet (including keep-alive replies)
+  arrives from the broker for 40 seconds, the daemon drops the stale session
+  and reconnects.
+- **Live battery telemetry.** Battery level and charging state are polled once
+  a minute and re-published on every MQTT (re)connect; `charging` is derived
+  from the level trend.
+- **Day/night over MQTT.** New retained state `doorbell3s/daynight` and
+  command `doorbell3s/daynight/set` (`day` / `night`), exposed as a Home
+  Assistant select entity.
+- **Link watchdog and log rotation fixes.** Wi-Fi down for 4 minutes triggers
+  a reconnect, 10 minutes resets the SoC through the hardware watchdog; the
+  daemon log is trimmed and re-created correctly after 400 KB.
 
 ## What is published (and what is not)
 

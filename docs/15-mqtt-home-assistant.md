@@ -1,4 +1,4 @@
-# MQTT / Home Assistant interface (v0.6.0)
+# MQTT / Home Assistant interface (v0.7.0)
 
 The custom daemon connects to an MQTT broker directly (no cloud service, no
 vendor application). The device is a normal MQTT client with a last-will,
@@ -10,8 +10,8 @@ The daemon publishes **MQTT discovery** configs on startup, so Home Assistant
 creates the doorbell device and its entities automatically — no YAML needed:
 
 - events: `ring`, `tamper`, `motion`;
-- switches: LED, siren, "sleep allowed";
-- select: IR-cut (`auto`/`on`/`off`);
+- switches: LED, siren, "sleep allowed", "USB gadget";
+- select: IR-cut (`auto`/`on`/`off`), day/night (`day`/`night`);
 - binary sensors: "on base", "charging";
 - sensor: battery level.
 
@@ -59,10 +59,17 @@ published or accepted over MQTT.
 | `doorbell3s/on_base` | `{"on_base":0\|1}` |
 | `doorbell3s/sleep` | `{"enabled":0\|1}` |
 | `doorbell3s/battery` | `{"level":N,"charging":0\|1}` |
+| `doorbell3s/daynight` | `{"mode":"day"\|"night"}` |
+| `doorbell3s/usbgadget` | `{"on":0\|1}` |
 
 `availability` is published as a retained last-will (`offline`) so Home
 Assistant sees the device as unavailable when the connection drops, and is
 refreshed every 60 s while connected.
+
+`battery` is updated by polling the control firmware once a minute; `charging`
+is derived from the level trend over the last 15 minutes (the raw charge flag
+is unreliable), and the current value is re-published on every MQTT
+(re)connect. `daynight` and `usbgadget` are also re-published on connect.
 
 ### Commands
 
@@ -72,6 +79,8 @@ refreshed every 60 s while connected.
 | `doorbell3s/ircut/set` | `auto` / `on` / `off` | IR-cut filter |
 | `doorbell3s/siren/set` | `ON` / `OFF` | arm/disarm the tamper alarm (chime loop, 30 s) |
 | `doorbell3s/sleep/set` | `ON` / `OFF` | allow / forbid low-power sleep (`ON` = may sleep) |
+| `doorbell3s/daynight/set` | `day` / `night` | day/night mode: switches the ISP running mode together with the IR-cut filter |
+| `doorbell3s/usbgadget/set` | `ON` / `OFF` | enables / disables the USB serial console shell |
 
 ## Home Assistant YAML
 
@@ -179,12 +188,36 @@ Latency measured on a local network: LED commands 5–50 ms, IR-cut ~200 ms
   station may not answer on-demand ARP reliably; this was the root cause of
   multi-second stalls seen during development.
 
-## Entities added in November 2026
+## Entities added after v0.6.0
 
 | Entity | Topic | Notes |
 |---|---|---|
 | switch `usbgadget` | `doorbell3s/usbgadget` + `/set` | enables/disables the USB serial console shell |
+| select `day/night` | `doorbell3s/daynight` + `/set` | `day` / `night`; switches the ISP running mode together with the IR-cut filter |
+| binary sensor `charging` | `doorbell3s/battery` (`charging`) | derived from the battery level trend |
+| sensor `battery` | `doorbell3s/battery` (`level`) | polled once a minute, re-published on connect |
 
 The `ircut` select now also switches the image signal processor between day
 (colour) and night (monochrome) modes, so IR illumination no longer produces a
 magenta cast.
+
+## Changes in v0.7.0
+
+- **Local chime on button press** — the doorbell plays the built-in ring tone
+  itself; works without MQTT or the network.
+- **MQTT receive watchdog** — if no packet (including keep-alive replies)
+  arrives for 40 seconds, the daemon drops the stale session and reconnects.
+- **Reliable event delivery** — the daemon re-arms its JSON-RPC bus
+  registration every 30 seconds, reopens the event socket if needed and
+  restarts itself after repeated idle periods.
+- **Clock synchronisation (SNTP)** — at boot and every 30 minutes the daemon
+  queries `STATIC_GW` from `/etc/net.env` on UDP port 123 and sets the clock.
+- **Link watchdog** — heartbeat `/config/hb.log` every 10 seconds; Wi-Fi down
+  for 4 minutes triggers a reconnect, 10 minutes resets the SoC through the
+  hardware watchdog.
+- **Log rotation fixes** — `/tmp/doorbeld.log` is trimmed and re-created
+  correctly after 400 KB; the log stream resets its offset when the file is
+  recreated.
+
+See [docs/19-changelog-2026-12.md](19-changelog-2026-12.md) and
+[docs/18-changelog-2026-11.md](18-changelog-2026-11.md) for details.

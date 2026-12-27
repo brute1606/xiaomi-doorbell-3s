@@ -8,7 +8,7 @@ without leaving a half-written slot.
 
 ## Current release
 
-**v0.6.0 — video over RTSP, MQTT auto-discovery, ARP announcements.**
+**v0.7.0 — reliability update: local chime, MQTT receive watchdog, battery telemetry, day/night control.**
 
 - the vendor `doorbell.out` is **not** in the image; a small custom daemon
   (`/usr/bin/doorbeld`) is started by `rcS` and talks to the control/power
@@ -24,6 +24,11 @@ without leaving a half-written slot.
   YAML needed ([docs/15-mqtt-home-assistant.md](15-mqtt-home-assistant.md));
 - **gratuitous ARP** announcements, so other LAN hosts do not need static ARP
   entries ([docs/13-network.md](13-network.md));
+- **new in v0.7.0**: local chime on button press, MQTT receive watchdog (40 s),
+  reliable event delivery, clock synchronisation over SNTP, live battery
+  telemetry, day/night control over MQTT (`doorbell3s/daynight`), first-run
+  USB provisioning and USB gadget switch, link watchdog and log rotation
+  fixes — see [docs/19-changelog-2026-12.md](19-changelog-2026-12.md);
 - the image contains **no credentials**: MQTT and Wi-Fi are configured on the
   device after flashing.
 
@@ -31,7 +36,7 @@ Assets:
 
 | File | Purpose |
 |---|---|
-| `rootfs-region-v0.6.0.bin` | rootfs region for slot A (5,177,344 bytes) |
+| `rootfs-region-v0.7.0.bin` | rootfs region for slot A (5,177,344 bytes) |
 | `SHA256SUMS` | checksum |
 
 Only the rootfs region is published. A full 16 MiB image is **not** shipped:
@@ -60,7 +65,7 @@ The released region contains no device data (tag block, identifiers, credentials
 3. Merge the released region into **slot A only** of your dump:
 
    ```bash
-   ./tools/build-image.sh stock.bin rootfs-region-v0.6.0.bin my-image.bin a
+   ./tools/build-image.sh stock.bin rootfs-region-v0.7.0.bin my-image.bin a
    ```
 
    Keeping slot B untouched leaves the factory firmware as a fallback. If you
@@ -106,6 +111,12 @@ credentials. Configure the device:
 
   Without this file the device still runs the control firmware side (ring,
   motion, tamper, chime, battery), but publishes nothing over MQTT.
+
+- **SNTP / time** — the daemon queries `STATIC_GW` from `/etc/net.env` on UDP
+  port 123 to set the clock. The released region ships with a documentation
+  placeholder (`192.0.2.1`); set `STATIC_GW` to your gateway (or build your
+  own image) so the burned-in timestamp and recordings carry the correct
+  time.
 
 After reboot check the daemon log:
 

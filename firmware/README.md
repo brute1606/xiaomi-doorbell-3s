@@ -1,5 +1,38 @@
 # Firmware releases
 
+## Reliability update: [v0.7.0](https://github.com/brute1606/xiaomi-doorbell-3s/releases/tag/v0.7.0)
+
+Reliability update after v0.6.0. Everything from v0.6.0 is included (no vendor
+application, MQTT discovery, RTSP `/main`, `/sub`, `/detect`, gratuitous ARP).
+
+- **local chime on button press** — the doorbell plays the built-in ring tone
+  itself (G.711), rate-limited to one chime per 2 seconds; works without MQTT
+  or the network;
+- **MQTT receive watchdog** — no packet (including keep-alive replies) for
+  40 seconds → the daemon drops the stale session and reconnects;
+- **reliable event delivery** — JSON-RPC bus registration re-armed every
+  30 seconds, event socket reopened automatically, self-restart after repeat
+  idle periods;
+- **clock synchronisation (SNTP)** — gateway from `/etc/net.env` (`STATIC_GW`),
+  UDP port 123, at boot and every 30 minutes;
+- **live battery telemetry** — level and charging polled once a minute,
+  re-published on every MQTT (re)connect; `charging` follows the level trend;
+- **day/night control over MQTT** — retained `doorbell3s/daynight` +
+  `/daynight/set` (`day` / `night`), select entity in Home Assistant;
+- **first-run USB provisioning and USB gadget switch** — web form over a USB
+  Ethernet gadget when no Wi-Fi configuration exists; `doorbell3s/usbgadget`
+  toggles the serial console shell;
+- **link watchdog** — heartbeat every 10 s; Wi-Fi down 4 minutes → reconnect,
+  10 minutes → SoC reset through the hardware watchdog;
+- **log rotation fixes** — daemon log trimmed/re-created correctly after
+  400 KB; log stream offset reset when the file is recreated.
+
+Assets: `rootfs-region-v0.7.0.bin` (slot A region, 5,177,344 bytes),
+`SHA256SUMS`, `RELEASE-NOTES.md`. A full 16 MiB image is not published: a
+complete dump also contains factory device data (boot environment identifiers,
+vendor configuration and cloud logs). Merge the region into your own dump
+instead — see [docs/12-install-release.md](../docs/12-install-release.md).
+
 ## Video over RTSP: [v0.6.0](https://github.com/brute1606/xiaomi-doorbell-3s/releases/tag/v0.6.0)
 
 The custom image now also serves the encoder stream over RTSP directly from the
